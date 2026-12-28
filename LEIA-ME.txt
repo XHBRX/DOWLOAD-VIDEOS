@@ -1,0 +1,5 @@
+1. Instale o Python 3 e o ffmpeg (o ffmpeg é necessário para MP3 e MP4).
+2. No terminal, dentro desta pasta:
+   pip install -r requirements.txt
+   python app.py
+3. Abra http://127.0.0.1:5000 no navegador.

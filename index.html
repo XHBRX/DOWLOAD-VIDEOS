@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baixar vídeo e áudio</title>
+<style>
+  :root { --papel:#e9edf0; --tinta:#16212b; --azul:#2446d8; --suave:#5b6975; --erro:#b3261e; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --papel:#10171d; --tinta:#e6ebef; --azul:#7d96ff; --suave:#93a0ab; --erro:#ff8a80; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+         background:var(--papel); color:var(--tinta);
+         font:17px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif; }
+  main { width:100%; max-width:520px; }
+  h1 { font-size:2.4rem; line-height:1.1; margin:0 0 .4rem; letter-spacing:-.02em; }
+  p.sub { margin:0 0 2rem; color:var(--suave); }
+  label { display:block; font-weight:600; margin-bottom:.4rem; }
+  input, select { width:100%; font:inherit; color:inherit; background:transparent;
+                  border:0; border-bottom:2px solid var(--tinta); padding:.6rem 0; border-radius:0; }
+  input:focus, select:focus, button:focus-visible { outline:3px solid var(--azul); outline-offset:3px; }
+  .linha { margin-bottom:1.4rem; }
+  button { font:inherit; font-weight:700; width:100%; padding:.9rem; border:0; cursor:pointer;
+           background:var(--azul); color:#fff; border-radius:4px; }
+  @media (prefers-color-scheme: dark) { button { color:#10171d; } }
+  button:disabled { opacity:.6; cursor:wait; }
+  #msg { min-height:1.6rem; margin-top:1rem; color:var(--suave); }
+  #msg.erro { color:var(--erro); }
+  small { display:block; margin-top:2rem; color:var(--suave); font-size:.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Baixar vídeo e áudio</h1>
+  <p class="sub">Cole o link de um vídeo do YouTube, Instagram ou Twitter/X e escolha o que quer receber.</p>
+
+  <div class="linha">
+    <label for="url">Link do vídeo</label>
+    <input id="url" type="url" placeholder="Link do YouTube, Instagram ou X" autocomplete="off">
+  </div>
+  <div class="linha">
+    <label for="formato">Formato</label>
+    <select id="formato">
+      <option value="mp3">Áudio MP3</option>
+      <option value="video">Vídeo MP4</option>
+      <option value="original">Áudio original (m4a/webm, sem conversão)</option>
+    </select>
+  </div>
+  <button id="ir">Baixar</button>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <small>Baixe apenas conteúdo seu ou que você tem permissão para usar.</small>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const msg = (t, erro) => { $("msg").textContent = t; $("msg").className = erro ? "erro" : ""; };
+
+function nomeDoArquivo(h) {
+  const m = /filename\*=UTF-8''([^;]+)/i.exec(h) || /filename="?([^";]+)"?/i.exec(h);
+  return m ? decodeURIComponent(m[1]) : "arquivo";
+}
+
+$("ir").onclick = async () => {
+  const url = $("url").value.trim();
+  if (!url) return msg("Cole um link primeiro.", true);
+  $("ir").disabled = true;
+  msg("Baixando… pode levar alguns segundos.");
+  try {
+    const r = await fetch("/api/baixar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, formato: $("formato").value })
+    });
+    if (!r.ok) {
+      const e = await r.json().catch(() => ({}));
+      throw new Error(e.erro || "Algo deu errado.");
+    }
+    const nome = nomeDoArquivo(r.headers.get("Content-Disposition") || "");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = nome;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    msg("Pronto: " + nome);
+  } catch (e) {
+    msg(e.message, true);
+  } finally {
+    $("ir").disabled = false;
+  }
+};
+</script>
+</body>
+</html>
